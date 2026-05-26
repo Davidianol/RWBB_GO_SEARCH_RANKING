@@ -1,0 +1,74 @@
+{
+  "info": {
+    "name": "Trends Service",
+    "_postman_id": "trends-service-v1",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:8080" }
+  ],
+  "item": [
+    {
+      "name": "0. Healthcheck",
+      "request": { "method": "GET", "url": "{{base_url}}/healthz" },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('status 200', () => pm.response.to.have.status(200));"
+      ]}}]
+    },
+    {
+      "name": "1. Top empty on start",
+      "request": { "method": "GET", "url": "{{base_url}}/top?limit=10" },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('status 200', () => pm.response.to.have.status(200));",
+        "const body = pm.response.json();",
+        "pm.test('items is array', () => pm.expect(body.items).to.be.an('array'));",
+        "pm.test('starts empty', () => pm.expect(body.items.length).to.eq(0));"
+      ]}}]
+    },
+    {
+      "name": "2. Add stop-word 'купить'",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/stop-words",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\"word\": \"купить\"}" }
+      },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('status 2xx', () => pm.expect(pm.response.code).to.be.oneOf([200, 201, 204]));"
+      ]}}]
+    },
+    {
+      "name": "3. Stop-word list contains 'купить'",
+      "request": { "method": "GET", "url": "{{base_url}}/stop-words" },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('status 200', () => pm.response.to.have.status(200));",
+        "const body = pm.response.json();",
+        "pm.test('contains normalized stop-word', () => pm.expect(JSON.stringify(body)).to.include('куп'));"
+      ]}}]
+    },
+    {
+      "name": "4. Delete stop-word 'купить'",
+      "request": { "method": "DELETE", "url": "{{base_url}}/stop-words/купить" },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('status 200 or 204', () => pm.expect(pm.response.code).to.be.oneOf([200, 204]));"
+      ]}}]
+    },
+    {
+      "name": "5. Top with limit=1",
+      "request": { "method": "GET", "url": "{{base_url}}/top?limit=1" },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('status 200', () => pm.response.to.have.status(200));",
+        "const body = pm.response.json();",
+        "pm.test('max 1 item', () => pm.expect(body.items.length).to.be.at.most(1));"
+      ]}}]
+    },
+    {
+      "name": "6. Metrics endpoint",
+      "request": { "method": "GET", "url": "{{base_url}}/metrics" },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('status 200', () => pm.response.to.have.status(200));",
+        "pm.test('contains trends metrics', () => pm.expect(pm.response.text()).to.include('trends_events_consumed_total'));"
+      ]}}]
+    }
+  ]
+}
